@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Proof of Sight — zkML Workshop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/base16/default-dark.min.css">
+<style>
+:root{
+  --ink:#0A0E1A; --ink-2:#0F1525; --ink-3:#161E33; --line:#222C45;
+  --amber:#FFB627; --amber-soft:rgba(255,182,39,.13); --amber-line:rgba(255,182,39,.35);
+  --emerald:#34D399; --emerald-soft:rgba(52,211,153,.12);
+  --violet:#8B7DF6; --violet-soft:rgba(139,125,246,.14);
+  --paper:#ECE8E1; --muted:#8B95AC; --dim:#5C6party;
+  --dim:#566party; --dim:#586party;
+  --dim:#5a6party;
+}
+:root{ --dim:#5a6480; }
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--ink); color:var(--paper);
+  font-family:"Space Grotesk",system-ui,-apple-system,sans-serif;
+  overflow:hidden; -webkit-font-smoothing:antialiased;
+  position:relative;
+}
+/* faint grid + vignette atmosphere */
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),
+                   linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:64px 64px; opacity:.10;
+  -webkit-mask-image:radial-gradient(ellipse 90% 80% at 50% 40%,#000 40%,transparent 100%);
+          mask-image:radial-gradient(ellipse 90% 80% at 50% 40%,#000 40%,transparent 100%);
+}
+body::after{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:radial-gradient(circle at 50% -10%,rgba(255,182,39,.06),transparent 55%);
+}
+
+.stage{position:fixed; inset:0; z-index:1}
+.slide{
+  position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center;
+  padding:clamp(28px,5.5vw,92px); padding-bottom:96px;
+  opacity:0; visibility:hidden; transform:translateY(14px);
+  transition:opacity .55s ease, transform .55s cubic-bezier(.2,.7,.2,1), visibility .55s;
+  overflow-y:auto;
+}
+.slide.active{opacity:1; visibility:visible; transform:none}
+.wrap{width:100%; max-width:1080px; margin:0 auto}
+
+/* ---- type ---- */
+.eyebrow{
+  font-family:"JetBrains Mono",monospace; font-size:clamp(11px,1.15vw,13px); letter-spacing:.22em;
+  text-transform:uppercase; color:var(--amber); margin-bottom:22px; display:flex; gap:14px; align-items:center;
+}
+.eyebrow::before{content:""; width:26px; height:1px; background:var(--amber)}
+h1{font-size:clamp(40px,8.5vw,104px); font-weight:700; line-height:.94; letter-spacing:-.03em}
+h2{font-size:clamp(28px,4.6vw,58px); font-weight:600; line-height:1.02; letter-spacing:-.02em; margin-bottom:8px}
+h2 .hl{color:var(--amber)}
+.lede{font-size:clamp(16px,2vw,23px); color:#cfd3dd; line-height:1.5; max-width:46ch; margin-top:18px}
+p{line-height:1.55}
+.muted{color:var(--muted)}
+.amber{color:var(--amber)} .emer{color:var(--emerald)} .vio{color:var(--violet)}
+strong{font-weight:600; color:var(--paper)}
+
+/* ---- chips ---- */
+.chips{display:flex; flex-wrap:wrap; gap:10px; margin-top:34px}
+.chip{
+  font-family:"JetBrains Mono",monospace; font-size:13px; letter-spacing:.04em;
+  padding:8px 14px; border:1px solid var(--line); border-radius:999px; color:#c4cad8;
+  background:rgba(255,255,255,.015);
+}
+.chip b{color:var(--amber); font-weight:500}
+
+/* ---- license plate signature ---- */
+.plate{
+  display:inline-flex; gap:6px; align-items:center; position:relative;
+  background:linear-gradient(#fdfdfb,#e9e7df); border:3px solid #0c0c0c; border-radius:12px;
+  padding:14px 18px; box-shadow:0 18px 50px rgba(0,0,0,.5), inset 0 0 0 2px #cfccc2;
+}
+.plate .ch{
+  font-family:"JetBrains Mono",monospace; font-weight:700; color:#13161f;
+  font-size:clamp(26px,4.6vw,46px); width:.74em; text-align:center; line-height:1;
+  border-radius:3px; transition:color .4s, background .4s; position:relative;
+}
+.plate .gap{width:.18em}
+.plate[data-state="redacted"] .ch{color:transparent; background:#0a0a0a}
+.plate[data-state="proven"] .ch{color:#0a7a4d}
+.plate .tag{
+  position:absolute; top:-13px; right:14px; font-family:"JetBrains Mono",monospace;
+  font-size:10px; letter-spacing:.18em; padding:3px 9px; border-radius:5px; font-weight:700;
+  opacity:0; transition:opacity .4s; text-transform:uppercase;
+}
+.plate[data-state="redacted"] .tag.priv{opacity:1; background:var(--violet); color:#fff}
+.plate[data-state="proven"] .seal{opacity:1; transform:rotate(-11deg) scale(1)}
+.plate .seal{
+  position:absolute; right:-16px; bottom:-16px; width:54px; height:54px; border-radius:50%;
+  display:grid; place-items:center; font-size:26px; color:#062;
+  background:var(--emerald); border:3px solid #0a0a0a; opacity:0; transform:rotate(-11deg) scale(.6);
+  transition:opacity .45s, transform .45s cubic-bezier(.2,1.4,.4,1); box-shadow:0 0 26px rgba(52,211,153,.6);
+}
+/* scan sweep on hero */
+.plate.scan::after{
+  content:""; position:absolute; top:0; bottom:0; width:38%;
+  background:linear-gradient(90deg,transparent,rgba(255,182,39,.55),transparent);
+  animation:sweep 1.5s ease-in-out 1; pointer-events:none; border-radius:10px;
+}
+@keyframes sweep{from{left:-40%}to{left:105%}}
+
+.hero{display:flex; align-items:center; gap:clamp(24px,5vw,68px); flex-wrap:wrap}
+.hero .copy{flex:1 1 380px; min-width:280px}
+.hero .art{flex:0 0 auto}
+.statebar{display:flex; align-items:center; gap:14px; margin-top:18px; flex-wrap:wrap}
+.statebar .arrow{color:var(--dim); font-family:"JetBrains Mono",monospace}
+.state-label{font-family:"JetBrains Mono",monospace; font-size:11px; letter-spacing:.12em; color:var(--muted); text-align:center; margin-top:10px}
+
+/* ---- pipeline spine ---- */
+.pipe{display:flex; flex-wrap:wrap; gap:10px; align-items:stretch; margin-top:30px}
+.step{
+  flex:1 1 0; min-width:118px; border:1px solid var(--line); border-radius:12px; padding:16px 14px;
+  background:var(--ink-2); position:relative;
+}
+.step .n{font-family:"JetBrains Mono",monospace; font-size:11px; color:var(--amber); letter-spacing:.1em}
+.step .t{font-weight:600; margin-top:7px; font-size:clamp(14px,1.5vw,16px)}
+.step .d{color:var(--muted); font-size:12.5px; margin-top:5px; line-height:1.4}
+.step.go{border-color:var(--emerald); box-shadow:0 0 0 1px var(--emerald-soft), 0 0 26px var(--emerald-soft)}
+.step.go .n{color:var(--emerald)}
+
+/* ---- generic grid + cards ---- */
+.grid{display:grid; gap:16px; margin-top:28px}
+.g2{grid-template-columns:1fr 1fr}
+.g3{grid-template-columns:repeat(3,1fr)}
+.card{border:1px solid var(--line); border-radius:14px; padding:22px; background:var(--ink-2)}
+.card h3{font-size:18px; font-weight:600; margin-bottom:8px; display:flex; gap:10px; align-items:baseline}
+.card h3 .k{font-family:"JetBrains Mono",monospace; color:var(--amber); font-size:13px}
+.card p{color:#bcc3d3; font-size:14.5px; line-height:1.5}
+.card.accent-v{border-color:rgba(139,125,246,.4)} .card.accent-v h3 .k{color:var(--violet)}
+.card.accent-e{border-color:rgba(52,211,153,.4)} .card.accent-e h3 .k{color:var(--emerald)}
+
+/* ---- compare (ZK vs FHE) ---- */
+.vs{display:grid; grid-template-columns:1fr auto 1fr; gap:22px; align-items:stretch; margin-top:30px}
+.vs .col{border:1px solid var(--line); border-radius:14px; padding:24px; background:var(--ink-2)}
+.vs .mid{display:grid; place-items:center; font-family:"JetBrains Mono",monospace; color:var(--dim); font-size:13px}
+.vs h3{font-size:22px; margin-bottom:4px}
+.vs .sub{font-family:"JetBrains Mono",monospace; font-size:12px; letter-spacing:.1em; color:var(--muted); margin-bottom:14px}
+.vs ul{list-style:none; display:flex; flex-direction:column; gap:11px}
+.vs li{padding-left:22px; position:relative; color:#c4cad8; font-size:14.5px; line-height:1.45}
+.vs li::before{content:"→"; position:absolute; left:0; color:var(--amber); font-family:"JetBrains Mono",monospace}
+.vs .zk li::before{color:var(--emerald)}
+
+/* ---- visibility table ---- */
+table{width:100%; border-collapse:collapse; margin-top:26px; font-size:15px}
+th,td{text-align:left; padding:14px 16px; border-bottom:1px solid var(--line)}
+th{font-family:"JetBrains Mono",monospace; font-size:11.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); font-weight:500}
+td code{font-family:"JetBrains Mono",monospace; font-size:13.5px; color:var(--amber); background:var(--amber-soft); padding:2px 8px; border-radius:6px}
+td .pick{color:var(--paper); font-weight:600}
+.tbl-note{margin-top:16px; color:var(--muted); font-size:14px}
+
+/* ---- code ---- */
+.codewrap{margin-top:22px; border:1px solid var(--line); border-radius:14px; overflow:hidden; background:#0b0f1c}
+.codebar{display:flex; align-items:center; gap:8px; padding:11px 16px; border-bottom:1px solid var(--line); background:var(--ink-2)}
+.codebar .dot{width:10px; height:10px; border-radius:50%; background:#2a3450}
+.codebar .fn{font-family:"JetBrains Mono",monospace; font-size:12.5px; color:var(--muted); margin-left:8px}
+pre{margin:0; padding:20px 22px; overflow-x:auto}
+pre code{font-family:"JetBrains Mono",monospace; font-size:clamp(12.5px,1.45vw,15px); line-height:1.65; background:none!important; padding:0!important}
+.callout{
+  margin-top:16px; border-left:3px solid var(--amber); background:var(--amber-soft);
+  padding:14px 18px; border-radius:0 10px 10px 0; font-size:14.5px; color:#e7d9b8;
+}
+.callout.err{border-color:#ff6b6b; background:rgba(255,107,107,.08); color:#ffc9c9}
+.callout code{font-family:"JetBrains Mono",monospace; background:rgba(0,0,0,.3); padding:1px 6px; border-radius:5px; color:inherit}
+
+/* ---- verified payoff ---- */
+.verified{
+  margin-top:26px; border:1px solid var(--emerald); border-radius:16px; padding:30px;
+  background:linear-gradient(180deg,var(--emerald-soft),transparent);
+  display:flex; align-items:center; gap:24px; box-shadow:0 0 40px var(--emerald-soft)
+}
+.verified .big{font-size:clamp(26px,4vw,40px); font-weight:700; color:var(--emerald); letter-spacing:-.02em; line-height:1}
+.verified .lock{font-size:48px; filter:drop-shadow(0 0 18px rgba(52,211,153,.6))}
+.verified .meta{font-family:"JetBrains Mono",monospace; font-size:13px; color:#9fd9c2; margin-top:8px}
+
+/* ---- numbered lab list ---- */
+.lab{list-style:none; margin-top:24px; display:grid; gap:14px}
+.lab li{display:flex; gap:18px; align-items:baseline}
+.lab .num{font-family:"JetBrains Mono",monospace; color:var(--amber); font-size:15px; flex:0 0 auto; width:30px}
+.lab .body{color:#c8cedb; font-size:15.5px; line-height:1.5}
+.lab .body b{color:var(--paper)}
+
+/* ---- resources ---- */
+.res{display:flex; flex-direction:column; gap:12px; margin-top:24px; font-family:"JetBrains Mono",monospace; font-size:14.5px}
+.res a,.res span{color:#c4cad8; text-decoration:none}
+.res .k{color:var(--amber); display:inline-block; width:130px}
+
+/* ---- HUD ---- */
+.hud{
+  position:fixed; left:0; right:0; bottom:0; z-index:5; height:56px;
+  display:flex; align-items:center; gap:18px; padding:0 clamp(20px,5vw,64px);
+  border-top:1px solid var(--line); background:rgba(10,14,26,.72); backdrop-filter:blur(10px);
+  font-family:"JetBrains Mono",monospace; font-size:12px; color:var(--muted);
+}
+.hud .id{letter-spacing:.12em}
+.hud .id b{color:var(--amber); font-weight:500}
+.hud .track{flex:1; height:2px; background:var(--line); border-radius:2px; overflow:hidden}
+.hud .fill{height:100%; width:0; background:var(--amber); transition:width .45s ease}
+.hud .count b{color:var(--paper)}
+.nav{display:flex; gap:8px}
+.nav button{
+  width:30px; height:30px; border:1px solid var(--line); background:transparent; color:var(--paper);
+  border-radius:8px; cursor:pointer; font-size:14px; transition:.2s; display:grid; place-items:center;
+}
+.nav button:hover{border-color:var(--amber); color:var(--amber)}
+.hint{
+  position:fixed; bottom:70px; left:50%; transform:translateX(-50%); z-index:5;
+  font-family:"JetBrains Mono",monospace; font-size:11px; color:var(--dim); letter-spacing:.1em;
+  transition:opacity .6s; pointer-events:none;
+}
+.zone{position:fixed; top:0; bottom:56px; width:22%; z-index:3; cursor:pointer}
+.zone.l{left:0} .zone.r{right:0}
+
+@media (max-width:760px){
+  .g2,.g3,.vs{grid-template-columns:1fr}
+  .vs .mid{display:none}
+  .verified{flex-direction:column; text-align:center}
+  .slide{padding-bottom:120px}
+  .hud .id .build{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important; animation:none!important}
+}
+
+/* ---- hljs theme overrides (palette-matched) ---- */
+.hljs{color:#d6dbe6; background:transparent}
+.hljs-keyword,.hljs-built_in,.hljs-literal{color:var(--amber)}
+.hljs-string,.hljs-meta .hljs-string{color:#a7d6b0}
+.hljs-number{color:var(--violet)}
+.hljs-comment{color:#5a6480; font-style:italic}
+.hljs-title,.hljs-title.function_,.hljs-title.class_{color:#f0ede6}
+.hljs-params{color:#cdd3df}
+.hljs-attr,.hljs-property{color:#8fb6e6}
+.hljs-meta{color:var(--amber)}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+
+  <!-- 1 · TITLE -->
+  <section class="slide">
+    <div class="wrap hero">
+      <div class="copy">
+        <div class="eyebrow">Zero-Knowledge Machine Learning · Hands-On</div>
+        <h1>PROOF<br>OF&nbsp;SIGHT</h1>
+        <p class="lede">Prove a neural network read the license plate correctly — <span class="amber">without revealing the image, or the model.</span></p>
+        <div class="chips">
+          <span class="chip"><b>PyTorch</b> · train</span>
+          <span class="chip"><b>ONNX</b> · export</span>
+          <span class="chip"><b>EZKL</b> · prove</span>
+          <span class="chip"><b>EVM-ready</b> · verify on-chain</span>
+        </div>
+        <div class="muted" style="margin-top:30px; font-family:'JetBrains Mono',monospace; font-size:13px; letter-spacing:.05em; line-height:1.75">
+          <div style="color:var(--amber); letter-spacing:.03em"><b>Danielle Bagaforo Meer</b></div>
+          <div>Director of AI · BYC Ventures</div>
+          <div>ALGOREX PH</div>
+        </div>
+      </div>
+      <div class="art">
+        <div class="plate scan" id="heroPlate" data-state="raw">
+          <span class="tag priv">private</span>
+          <span class="ch">N</span><span class="ch">C</span><span class="ch">R</span>
+          <span class="gap"></span>
+          <span class="ch">7</span><span class="ch">3</span><span class="ch">1</span>
+          <div class="seal">✓</div>
+        </div>
+        <div class="state-label" id="heroLabel">SCANNING…</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · PROBLEM -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">00 — The Problem</div>
+      <h2>A camera just read your plate.<br><span class="hl">Who proves it read it right?</span></h2>
+      <p class="lede">Toll gates, parking arms, enforcement cams — automated number-plate recognition runs everywhere. Two kinds of trust quietly break:</p>
+      <div class="grid g2">
+        <div class="card accent-v">
+          <h3><span class="k">01</span> Privacy</h3>
+          <p>To audit a reading, must you hand over the <strong>raw image</strong> of every car? That's a surveillance dataset waiting to leak.</p>
+        </div>
+        <div class="card accent-e">
+          <h3><span class="k">02</span> Integrity</h3>
+          <p>Was the result produced by the <strong>approved model</strong>, run honestly — or a swapped, tampered, or buggy one? You can't tell from the output alone.</p>
+        </div>
+      </div>
+      <p class="tbl-note">zkML closes both gaps at once: a cryptographic receipt that the <span class="amber">right model</span> produced <span class="amber">this result</span> — with the input kept secret.</p>
+    </div>
+  </section>
+
+  <!-- 3 · WHAT WE BUILD -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">The Build · Today</div>
+      <h2>One image. One proof. <span class="hl">Zero leaks.</span></h2>
+      <div class="statebar" style="margin-top:30px">
+        <div>
+          <div class="plate" data-state="raw" style="transform:scale(.82); transform-origin:left">
+            <span class="ch">7</span><span class="ch">3</span><span class="ch">1</span>
+          </div>
+          <div class="state-label">RAW — the plate</div>
+        </div>
+        <span class="arrow">──▶</span>
+        <div>
+          <div class="plate" data-state="redacted" style="transform:scale(.82); transform-origin:left">
+            <span class="tag priv">private</span>
+            <span class="ch">7</span><span class="ch">3</span><span class="ch">1</span>
+          </div>
+          <div class="state-label">REDACTED — kept secret</div>
+        </div>
+        <span class="arrow">──▶</span>
+        <div>
+          <div class="plate" data-state="proven" style="transform:scale(.82); transform-origin:left">
+            <span class="ch">7</span><span class="ch">3</span><span class="ch">1</span>
+            <div class="seal">✓</div>
+          </div>
+          <div class="state-label">PROVEN — verified read</div>
+        </div>
+      </div>
+      <div class="grid g2" style="margin-top:34px">
+        <div class="card"><p><b class="amber">Train</b> a compact CNN on cropped plate digits in PyTorch.</p></div>
+        <div class="card"><p><b class="amber">Export</b> it to ONNX the way EZKL actually needs it.</p></div>
+        <div class="card"><p><b class="amber">Prove</b> a forward pass in zero-knowledge with EZKL.</p></div>
+        <div class="card"><p><b class="amber">Verify</b> it — and drop a Solidity verifier on-chain.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BEGINNER A · WHAT IS A ZK PROOF -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">First — The Big Idea</div>
+      <h2>Prove it's true — <span class="hl">without showing why</span></h2>
+      <p class="lede">A <span class="amber">zero-knowledge proof</span> lets you prove something is true while revealing <strong>none</strong> of the private details behind it. Like a <span class="amber">"21+" wristband</span> at a gig — it proves you're old enough <strong>without showing your birthday, name, or address.</strong></p>
+      <div class="grid g3" style="margin-top:34px">
+        <div class="card"><h3>🔒 Seal it</h3><p>You do some private work and lock it inside a tamper-proof envelope.</p></div>
+        <div class="card"><h3>🧾 Stamp it</h3><p>A proof gets attached: <em>"I checked inside — this is correct."</em></p></div>
+        <div class="card accent-e"><h3>✅ Trust it</h3><p>Anyone reads the stamp and believes the result — <strong>without opening the envelope.</strong></p></div>
+      </div>
+      <div class="callout" style="margin-top:30px">Good news for today: <span class="amber">you don't need to be a cryptographer.</span> If you can write basic Python, you can do this — a library called <span class="amber">EZKL</span> handles all the hard math.</div>
+    </div>
+  </section>
+
+  <!-- BEGINNER B · THE CAST -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">The Cast</div>
+      <h2>Two roles, three words</h2>
+      <p class="lede">Almost every zk explanation uses these. Learn them once and the rest gets easy.</p>
+      <div class="grid g3" style="margin-top:34px">
+        <div class="card accent-v"><h3>Prover</h3><p>Does the work and makes the sealed proof. <strong>That's your laptop today.</strong></p></div>
+        <div class="card accent-e"><h3>Verifier</h3><p>Checks the stamp. Fast — and learns <strong>only "valid ✅"</strong>, nothing else.</p></div>
+        <div class="card"><h3>Proof</h3><p>The little stamp itself. <strong>Tiny and quick to check,</strong> even for big computations.</p></div>
+      </div>
+      <p class="tbl-note">Two more you'll meet in the code: a <span class="amber">witness</span> (a sealed transcript of the model's work) and the <span class="amber">circuit</span> (the model rewritten as fixed math rules). We'll point them out when they appear.</p>
+    </div>
+  </section>
+
+  <!-- BEGINNER C · WHY CARE -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">Why Care</div>
+      <h2>Where this <span class="hl">actually matters</span></h2>
+      <p class="lede">"Prove it without revealing it" sounds abstract — here's where you'd actually want it:</p>
+      <div class="grid g3" style="margin-top:34px">
+        <div class="card accent-v"><h3>🏥 Privacy</h3><p>A hospital's AI reads your scan and proves the result — <strong>without uploading your private scan anywhere.</strong></p></div>
+        <div class="card"><h3>🤖 Receipts</h3><p>Make a company prove the AI they <em>claim</em> to use is the one that <strong>actually decided</strong> about you.</p></div>
+        <div class="card accent-e"><h3>⚖️ Fairness</h3><p>Show a loan, grade, or scan followed the approved rules — <strong>proof, not "trust us."</strong></p></div>
+      </div>
+      <p class="tbl-note">You don't have to care about all of these today. The goal is to <span class="amber">feel how it works</span> by building one yourself.</p>
+    </div>
+  </section>
+
+  <!-- 4 · ZKML IDEA -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">01 — The Idea</div>
+      <h2>zkML in one breath</h2>
+      <p class="lede">Same envelope trick — but now the work sealed inside is a <span class="amber">machine-learning model</span>. A <span class="amber">prover</span> convinces a <span class="amber">verifier</span> the model ran correctly, revealing <strong>nothing</strong> beyond what's chosen to be public.</p>
+      <div class="grid g3" style="margin-top:34px">
+        <div class="card"><h3><span class="k">f(x)</span> the model</h3><p>Our CNN. Its weights get <strong>committed</strong> into the circuit — pinned, tamper-evident.</p></div>
+        <div class="card accent-v"><h3><span class="k">x</span> the input</h3><p>The plate image. Stays <strong>private</strong> — the verifier never sees a pixel.</p></div>
+        <div class="card accent-e"><h3><span class="k">y</span> the output</h3><p>The predicted digit. Made <strong>public</strong> and cryptographically bound to f and x.</p></div>
+      </div>
+      <p class="tbl-note">The proof is small and fast to check, even though the computation behind it isn't. That asymmetry is the whole magic trick.</p>
+    </div>
+  </section>
+
+  <!-- 5 · ZK vs FHE -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">02 — We Are Not The Same</div>
+      <h2>ZK <span class="muted" style="font-weight:400">vs</span> FHE</h2>
+      <p class="lede">The two get mixed up constantly — but they solve different problems. <span class="muted">New here? Feel free to <strong>skip this slide</strong> — today you only need ZK. FHE is just a cousin worth knowing by name.</span></p>
+      <div class="vs">
+        <div class="col zk">
+          <h3 class="emer">Zero-Knowledge</h3>
+          <div class="sub">PROVE A RESULT IS CORRECT</div>
+          <ul>
+            <li>Compute in the clear, emit a <b>proof</b> the result is right</li>
+            <li>Verifier checks the proof — cheap & fast</li>
+            <li>Great for <b>verifiable inference</b> &amp; audits</li>
+            <li>This workshop lives here ✦</li>
+          </ul>
+        </div>
+        <div class="mid">≠</div>
+        <div class="col">
+          <h3 class="amber">Homomorphic Enc.</h3>
+          <div class="sub">COMPUTE ON ENCRYPTED DATA</div>
+          <ul>
+            <li>Run the model <b>without ever decrypting</b> the input</li>
+            <li>Server learns nothing; gives back encrypted output</li>
+            <li>Great for <b>private outsourced compute</b></li>
+            <li>Heavier; no correctness proof by itself</li>
+          </ul>
+        </div>
+      </div>
+      <p class="tbl-note">Rule of thumb: <span class="emer">ZK</span> = "trust the result." <span class="amber">FHE</span> = "hide the data while computing." They compose — but pick the one your problem needs.</p>
+    </div>
+  </section>
+
+  <!-- 6 · WHY IT MATTERS -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">03 — Why It Matters Here</div>
+      <h2>The PH angle</h2>
+      <div class="grid g2">
+        <div class="card"><h3><span class="k">▸</span> Privacy-preserving ANPR</h3><p>Tollways &amp; smart parking prove correct reads &amp; billing without retaining a face-and-plate image lake.</p></div>
+        <div class="card"><h3><span class="k">▸</span> Model-IP protection</h3><p>License your detector as a black box: clients verify outputs, never extract your weights.</p></div>
+        <div class="card"><h3><span class="k">▸</span> Trustworthy audits</h3><p>Show a government auditor that the <em>approved</em> AI made a decision — proof, not promises.</p></div>
+        <div class="card"><h3><span class="k">▸</span> Verifiable BPO inference</h3><p>Cross-border AI work shipped with proofs that the contracted model actually ran on the data.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 · VISIBILITY -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">04 — The Visibility Knobs</div>
+      <h2>Three switches decide <span class="hl">what leaks</span></h2>
+      <p class="lede">You choose what the proof shows — like the <span class="amber">privacy setting on a post</span> (Public / Friends-only / Private). Here: make the image private, lock the model, show only the answer.</p>
+      <table>
+        <thead><tr><th>Knob</th><th>Options</th><th>Our pick</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td><code>input_visibility</code></td><td>private · public · hashed</td><td><span class="pick vio">private</span></td><td>the plate image is never revealed</td></tr>
+          <tr><td><code>param_visibility</code></td><td>fixed · private · public</td><td><span class="pick amber">fixed</span></td><td>weights committed — verify <em>this</em> model</td></tr>
+          <tr><td><code>output_visibility</code></td><td>public · private · hashed</td><td><span class="pick emer">public</span></td><td>the predicted digit is checkable</td></tr>
+        </tbody>
+      </table>
+      <p class="tbl-note">Flip them to change the story → <code style="color:var(--violet);background:var(--violet-soft)">input=public, param=private</code> instead proves <em>"my secret model produced this on your public data."</em></p>
+    </div>
+  </section>
+
+  <!-- 8 · PIPELINE -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">05 — The Pipeline</div>
+      <h2>Eight steps, end to end</h2>
+      <p class="lede">The whole journey on one slide: train a tiny net, turn it into a zk-circuit, and make a proof anyone can check in <span class="amber">milliseconds</span> — image private, weights fixed, only the answer public. <span class="muted">(Eyes on box 08.)</span></p>
+      <div class="pipe">
+        <div class="step"><div class="n">01</div><div class="t">Train</div><div class="d">PyTorch CNN</div></div>
+        <div class="step"><div class="n">02</div><div class="t">Export</div><div class="d">→ ONNX (static)</div></div>
+        <div class="step"><div class="n">03</div><div class="t">Settings</div><div class="d">visibility</div></div>
+        <div class="step"><div class="n">04</div><div class="t">Calibrate</div><div class="d">fixed-point scale</div></div>
+        <div class="step"><div class="n">05</div><div class="t">Compile</div><div class="d">+ fetch SRS</div></div>
+        <div class="step"><div class="n">06</div><div class="t">Setup</div><div class="d">pk / vk keys</div></div>
+        <div class="step"><div class="n">07</div><div class="t">Prove</div><div class="d">zk-SNARK</div></div>
+        <div class="step go"><div class="n">08</div><div class="t">Verify</div><div class="d">✓ trustless</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 · SETUP -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">06 — Setup</div>
+      <h2>Install &amp; a version-proof helper</h2>
+      <div class="codewrap">
+        <div class="codebar"><span class="dot"></span><span class="fn">setup.py</span></div>
+        <pre><code class="language-python">%pip install -q ezkl torch torchvision onnx pillow
+
+import ezkl, torch, inspect
+
+# calibrate / get_srs / gen_witness are async in recent EZKL.
+# This wrapper runs them whether or not they're coroutines,
+# so the notebook won't break across versions:
+async def run(x):
+    return await x if inspect.isawaitable(x) else x</code></pre>
+      </div>
+      <div class="callout">EZKL ships as a precompiled wheel — Rust under the hood, but <span class="amber">no toolchain to install.</span></div>
+    </div>
+  </section>
+
+  <!-- 10 · DATA -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">07 — The Data</div>
+      <h2>Auto-discover the classes</h2>
+      <div class="codewrap">
+        <div class="codebar"><span class="dot"></span><span class="fn">data.py</span></div>
+        <pre><code class="language-python">from torchvision import datasets, transforms
+
+tfm = transforms.Compose([
+    transforms.Grayscale(1),
+    transforms.Resize((28, 28)),    # tiny inputs = cheap proofs
+    transforms.ToTensor(),
+])
+ds = datasets.ImageFolder(root, transform=tfm)  # finds 0/,1/,... itself</code></pre>
+      </div>
+      <div class="callout">The Kaggle set is one folder per glyph — <code>ImageFolder</code> adapts whether it's 10 digits or 30+ digits-and-letters. No labels file to wrangle. (The notebook also ships a <span class="amber">synthetic fallback</span> so the pipeline runs even before you download.)</div>
+    </div>
+  </section>
+
+  <!-- 11 · MODEL -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">08 — The Model</div>
+      <h2>Small on purpose</h2>
+      <div class="codewrap">
+        <div class="codebar"><span class="dot"></span><span class="fn">model.py</span></div>
+        <pre><code class="language-python">class PlateDigitCNN(nn.Module):
+    def __init__(self, num_classes=10):
+        super().__init__()
+        self.features = nn.Sequential(
+            nn.Conv2d(1, 8, 3, padding=1),  nn.ReLU(), nn.MaxPool2d(2),
+            nn.Conv2d(8, 16, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
+        )
+        self.head = nn.Sequential(
+            nn.Flatten(), nn.Linear(16*7*7, num_classes))
+    def forward(self, x):
+        return self.head(self.features(x))</code></pre>
+      </div>
+      <div class="callout">The #1 zkML rule: <span class="amber">proving cost tracks multiplications &amp; bit-width, not accuracy.</span> A tiny CNN on 28×28 still lands ~<code>2²⁰</code> circuit rows — real, but laptop-provable.</div>
+    </div>
+  </section>
+
+  <!-- 12 · TRAIN -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">09 — Train</div>
+      <h2>A few epochs is plenty</h2>
+      <div class="codewrap">
+        <div class="codebar"><span class="dot"></span><span class="fn">train.py</span></div>
+        <pre><code class="language-python">opt = torch.optim.Adam(model.parameters(), lr=1e-3)
+
+for epoch in range(4):
+    for xb, yb in train_dl:
+        opt.zero_grad()
+        loss = F.cross_entropy(model(xb), yb)
+        loss.backward()
+        opt.step()
+
+# we only need a model that genuinely classifies —
+# the proof is about HOW it ran, not chart-topping accuracy</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 13 · EXPORT GOTCHAS -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">10 — Export · Mind The Traps</div>
+      <h2>Two lines that save an hour</h2>
+      <div class="codewrap">
+        <div class="codebar"><span class="dot"></span><span class="fn">export.py</span></div>
+        <pre><code class="language-python">sample = torch.randn(1, 1, 28, 28)          # ONE fixed-shape input
+
+torch.onnx.export(
+    model, sample, "network.onnx",
+    input_names=["input"], output_names=["logits"],
+    opset_version=17,
+    dynamo=False,        # stable TorchScript exporter (EZKL-friendly)
+)                        # and NO dynamic_axes  ->  static shape only</code></pre>
+      </div>
+      <div class="callout err">Skip these and EZKL's <code>tract</code> engine throws <code>Undetermined symbol &lt;Sym0&gt;</code> on the dynamic batch dim. <span style="color:#fff">EZKL needs static shapes</span> — and the dynamo exporter trips it up. (Yes, both verified the hard way.)</div>
+    </div>
+  </section>
+
+  <!-- 14 · SETTINGS -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">11 — Settings</div>
+      <h2>Set the story</h2>
+      <div class="codewrap">
+        <div class="codebar"><span class="dot"></span><span class="fn">settings.py</span></div>
+        <pre><code class="language-python">args = ezkl.PyRunArgs()
+args.input_visibility  = "private"   # image stays secret
+args.param_visibility  = "fixed"     # weights committed
+args.output_visibility = "public"    # prediction is checkable
+
+ezkl.gen_settings("network.onnx", "settings.json", py_run_args=args)</code></pre>
+      </div>
+      <div class="callout">Those three lines <span class="amber">are</span> the privacy policy of your proof. Everything downstream inherits them.</div>
+    </div>
+  </section>
+
+  <!-- 15 · CALIBRATE -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">12 — Calibrate · async</div>
+      <h2>Teach it to use whole numbers</h2>
+      <p class="lede">Zero-knowledge math likes <strong>whole numbers</strong>, but neural nets think in decimals. This one-time step finds the best way to round so the answers stay accurate. <span class="muted">Just run it — you'll see a small error report print.</span></p>
+      <div class="codewrap">
+        <div class="codebar"><span class="dot"></span><span class="fn">calibrate.py</span></div>
+        <pre><code class="language-python"># async! note the await + our run() wrapper
+await run(ezkl.calibrate_settings(
+    "input.json", "network.onnx", "settings.json", "resources"))
+
+# -> prints mean / max error: float model vs. quantized circuit
+#    "resources" = cheaper circuit ; "accuracy" = tighter fidelity</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 16 · COMPILE + SRS -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">13 — Compile &amp; SRS</div>
+      <h2>Lower it, then fetch params</h2>
+      <div class="codewrap">
+        <div class="codebar"><span class="dot"></span><span class="fn">compile.py</span></div>
+        <pre><code class="language-python">ezkl.compile_circuit("network.onnx", "network.compiled", "settings.json")
+
+await run(ezkl.get_srs("settings.json"))   # downloads KZG params (cached)
+
+# offline / blocked network?
+#   await run(ezkl.gen_srs("kzg.srs", logrows))   # generate locally
+#   ...then pass srs_path="kzg.srs" to the steps below</code></pre>
+      </div>
+      <div class="callout">The SRS is a one-time download keyed to your <code>logrows</code>. First run is the slow one; after that it's cached.</div>
+    </div>
+  </section>
+
+  <!-- 17 · PROVE + VERIFY -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">14 — Prove &amp; Verify</div>
+      <h2>The moment of truth</h2>
+      <div class="codewrap">
+        <div class="codebar"><span class="dot"></span><span class="fn">prove.py</span></div>
+        <pre><code class="language-python">await run(ezkl.gen_witness("input.json", "network.compiled", "witness.json"))
+ezkl.setup("network.compiled", "vk.key", "pk.key")
+
+ezkl.prove("witness.json", "network.compiled",
+           "pk.key", "proof.json", "single")
+
+ok = ezkl.verify("proof.json", "settings.json", "vk.key")</code></pre>
+      </div>
+      <div class="verified">
+        <div class="lock">🔓</div>
+        <div>
+          <div class="big">PROOF VERIFIED</div>
+          <div class="meta">verify() → true — checked using only the proof + the public answer. The image and the model's weights were never seen. 🎉 <strong>You just did zkML.</strong></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 18 · WHAT HAPPENED -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">15 — What Just Happened</div>
+      <h2>The guarantee, in plain words</h2>
+      <p class="lede" style="max-width:54ch; font-size:clamp(18px,2.3vw,26px); color:var(--paper)">
+        “The <span class="amber">committed model</span> classified <span class="vio">some image I'm keeping private</span> as digit <span class="emer">‘7’</span> — and here's a proof you can check in milliseconds.”
+      </p>
+      <div class="statebar" style="margin-top:36px">
+        <div>
+          <div class="plate" data-state="proven">
+            <span class="ch">7</span><span class="ch">3</span><span class="ch">1</span>
+            <div class="seal">✓</div>
+          </div>
+          <div class="state-label emer">VERIFIED · NOTHING LEAKED</div>
+        </div>
+      </div>
+      <p class="tbl-note">No one saw the pixels. No one extracted the weights. The result is bound to both, cryptographically.</p>
+    </div>
+  </section>
+
+  <!-- 19 · ON-CHAIN -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">16 — On-Chain</div>
+      <h2>From “I proved it” to <span class="hl">“the chain enforces it”</span></h2>
+      <div class="codewrap">
+        <div class="codebar"><span class="dot"></span><span class="fn">onchain.py</span></div>
+        <pre><code class="language-python"># emit a Solidity verifier contract (needs solc)
+await run(ezkl.create_evm_verifier(
+    "vk.key", "settings.json", "Verifier.sol", "Verifier.abi"))
+
+# deploy once — then any contract calls:
+#   verifyProof(proof, publicInputs) -> bool</code></pre>
+      </div>
+      <div class="callout">A contract whose <code>verifyProof()</code> only returns true for valid proofs. Wire it into any EVM flow and an <span class="amber">off-chain inference becomes a trustless on-chain fact</span> — the bridge from a local proof to enforceable smart-contract logic.</div>
+    </div>
+  </section>
+
+  <!-- 20 · GOTCHAS -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">17 — Lessons (Earned)</div>
+      <h2>The four traps you just dodged</h2>
+      <p class="lede">Don't memorize these — the code already handled them. They're here just so the words aren't scary if you bump into them again.</p>
+      <div class="grid g2">
+        <div class="card"><h3><span class="k">▸</span> Static shapes</h3><p>No <code style="color:var(--amber);background:var(--amber-soft);padding:1px 6px;border-radius:5px;font-family:'JetBrains Mono',monospace">dynamic_axes</code> — or <code style="font-family:'JetBrains Mono',monospace">tract</code> dies on a symbolic dim.</p></div>
+        <div class="card"><h3><span class="k">▸</span> Stable exporter</h3><p><code style="color:var(--amber);background:var(--amber-soft);padding:1px 6px;border-radius:5px;font-family:'JetBrains Mono',monospace">dynamo=False</code> for clean EZKL ingestion on Torch ≥ 2.5.</p></div>
+        <div class="card"><h3><span class="k">▸</span> Async API</h3><p><code style="font-family:'JetBrains Mono',monospace">calibrate</code> / <code style="font-family:'JetBrains Mono',monospace">get_srs</code> / <code style="font-family:'JetBrains Mono',monospace">gen_witness</code> are coroutines — wrap them.</p></div>
+        <div class="card"><h3><span class="k">▸</span> Size = cost</h3><p>Bigger model → higher <code style="font-family:'JetBrains Mono',monospace">logrows</code> → slower proofs. Tune deliberately.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 21 · YOUR TURN -->
+  <section class="slide">
+    <div class="wrap">
+      <div class="eyebrow">18 — Your Turn</div>
+      <h2>Extend it</h2>
+      <ul class="lab">
+        <li><span class="num">01</span><span class="body"><b>Real data.</b> Point <code style="font-family:'JetBrains Mono',monospace;color:var(--amber)">DATA_DIR</code> at the Kaggle set and re-run. Watch <code style="font-family:'JetBrains Mono',monospace;color:var(--amber)">logrows</code> shift with more classes.</span></li>
+        <li><span class="num">02</span><span class="body"><b>Commit the input.</b> Set <code style="font-family:'JetBrains Mono',monospace;color:var(--amber)">input_visibility="hashed"</code> — prove against an image hash, reveal later.</span></li>
+        <li><span class="num">03</span><span class="body"><b>Flip the story.</b> Public input + private params = the model-IP-protection case.</span></li>
+        <li><span class="num">04</span><span class="body"><b>Find the ceiling.</b> Grow the model until your laptop groans — feel the core zkML tradeoff.</span></li>
+        <li><span class="num">05</span><span class="body"><b>Ship it.</b> Install <code style="font-family:'JetBrains Mono',monospace;color:var(--amber)">solc</code>, deploy the verifier to a testnet, gate an action on a valid read.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 22 · CLOSE -->
+  <section class="slide">
+    <div class="wrap hero">
+      <div class="copy">
+        <div class="eyebrow">Fin</div>
+        <h2 style="font-size:clamp(30px,5.5vw,64px)">Verify the result.<br><span class="hl">Reveal nothing.</span></h2>
+        <p class="lede">That's zkML — and <em>you</em> just ran it end to end on a real model. No PhD required. 🎉</p>
+        <div class="res">
+          <div><span class="k">notebook</span> proof_of_sight_zkml_workshop.ipynb</div>
+          <div><span class="k">ezkl docs</span> docs.ezkl.xyz</div>
+          <div><span class="k">ezkl repo</span> github.com/zkonduit/ezkl</div>
+          <div><span class="k">dataset</span> kaggle.com · aladdinss/license-plate-digits</div>
+          <div style="margin-top:6px"><span class="k">facebook</span> facebook.com/ALGOREXPH</div>
+          <div><span class="k">linkedin</span> linkedin.com/in/algorexph</div>
+          <div><span class="k">github</span> github.com/ALGOREX-PH</div>
+        </div>
+        <div class="muted" style="margin-top:30px; font-family:'JetBrains Mono',monospace; font-size:13px; letter-spacing:.05em; line-height:1.75">
+          <div style="color:var(--amber); letter-spacing:.03em"><b>Danielle Bagaforo Meer</b></div>
+          <div>Director of AI · BYC Ventures</div>
+          <div>ALGOREX PH</div>
+        </div>
+      </div>
+      <div class="art">
+        <div class="plate" data-state="proven">
+          <span class="ch">N</span><span class="ch">C</span><span class="ch">R</span>
+          <span class="gap"></span>
+          <span class="ch">7</span><span class="ch">3</span><span class="ch">1</span>
+          <div class="seal">✓</div>
+        </div>
+        <div class="state-label emer">PROVEN</div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<div class="zone l" id="zoneL"></div>
+<div class="zone r" id="zoneR"></div>
+
+<div class="hint" id="hint">← / → · SPACE · tap edges</div>
+
+<div class="hud">
+  <span class="id"><b>PROOF_OF_SIGHT</b> <span class="build">· build zkml-01</span></span>
+  <div class="track"><div class="fill" id="fill"></div></div>
+  <span class="count"><b id="cur">01</b> / <span id="tot">22</span></span>
+  <div class="nav">
+    <button id="prev" aria-label="Previous slide">‹</button>
+    <button id="next" aria-label="Next slide">›</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/python.min.js"></script>
+<script>
+(function(){
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var i = 0, n = slides.length;
+  document.getElementById('tot').textContent = String(n).padStart(2,'0');
+
+  function pad(x){ return String(x+1).padStart(2,'0'); }
+  function show(k){
+    i = Math.max(0, Math.min(n-1, k));
+    slides.forEach(function(s,idx){ s.classList.toggle('active', idx===i); });
+    document.getElementById('cur').textContent = pad(i);
+    document.getElementById('fill').style.width = ((i)/(n-1)*100) + '%';
+    if(i>0){ var h=document.getElementById('hint'); if(h) h.style.opacity='0'; }
+    // reset scroll of the active slide
+    if(slides[i]) slides[i].scrollTop = 0;
+  }
+  function next(){ show(i+1); }
+  function prev(){ show(i-1); }
+
+  document.getElementById('next').addEventListener('click', next);
+  document.getElementById('prev').addEventListener('click', prev);
+  document.getElementById('zoneR').addEventListener('click', next);
+  document.getElementById('zoneL').addEventListener('click', prev);
+
+  document.addEventListener('keydown', function(e){
+    if(e.key==='ArrowRight' || e.key===' ' || e.key==='PageDown'){ e.preventDefault(); next(); }
+    else if(e.key==='ArrowLeft' || e.key==='PageUp'){ e.preventDefault(); prev(); }
+    else if(e.key==='Home'){ show(0); }
+    else if(e.key==='End'){ show(n-1); }
+  });
+
+  // touch swipe
+  var x0=null;
+  document.addEventListener('touchstart', function(e){ x0 = e.touches[0].clientX; }, {passive:true});
+  document.addEventListener('touchend', function(e){
+    if(x0===null) return;
+    var dx = e.changedTouches[0].clientX - x0;
+    if(Math.abs(dx) > 50){ dx < 0 ? next() : prev(); }
+    x0=null;
+  }, {passive:true});
+
+  // hero plate: scan -> redact (establish the privacy thesis)
+  setTimeout(function(){
+    var p = document.getElementById('heroPlate'), l = document.getElementById('heroLabel');
+    if(p){ p.classList.remove('scan'); p.setAttribute('data-state','redacted'); }
+    if(l){ l.textContent = 'INPUT REDACTED · PRIVATE'; }
+  }, 1700);
+
+  // syntax highlight (graceful if CDN blocked)
+  try{ if(window.hljs){ hljs.highlightAll(); } }catch(e){}
+
+  show(0);
+})();
+</script>
+</body>
+</html>
